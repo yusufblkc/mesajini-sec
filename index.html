@@ -1,0 +1,2136 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mesajını Seç! — Dijital Sohbet Dedektifi</title>
+
+  <!-- Tailwind CSS CDN (GitHub Pages için hızlı ve duyarlı arayüz) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Türkçe karakter desteği yüksek, ortaokul öğrencilerine uygun modern yazı tipleri -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Tone.js: Harici ses dosyası gerektirmeyen sentezlenmiş oyun sesleri -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            display: ['Nunito', 'Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* ============================================================
+       GENEL STİL, ARKA PLAN VE TEMA DEĞİŞKENLERİ
+       ============================================================ */
+    :root {
+      --green-main: #10b981;
+      --green-dark: #047857;
+      --green-glow: rgba(16, 185, 129, 0.42);
+      --red-main: #ef4444;
+      --red-dark: #b91c1c;
+      --red-glow: rgba(239, 68, 68, 0.42);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 12% 35%, rgba(16, 185, 129, 0.14), transparent 38%),
+        radial-gradient(circle at 88% 35%, rgba(239, 68, 68, 0.14), transparent 38%),
+        radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.11), transparent 45%),
+        linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
+      color: #0f172a;
+      user-select: none;
+    }
+
+    /* ============================================================
+       TELEFON KASASI (YEŞİL VE KIRMIZI TELEFONLAR)
+       ============================================================ */
+    .phone-zone {
+      position: relative;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.25s ease,
+                  filter 0.25s ease;
+      cursor: pointer;
+    }
+
+    .phone-body {
+      position: relative;
+      border-radius: 36px;
+      padding: 10px;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.25s ease;
+    }
+
+    .phone-green .phone-body {
+      background: linear-gradient(145deg, #065f46 0%, #059669 38%, #064e3b 100%);
+      box-shadow:
+        0 20px 40px -12px rgba(6, 95, 70, 0.42),
+        0 0 0 2px rgba(52, 211, 153, 0.55) inset,
+        0 8px 18px rgba(16, 185, 129, 0.18);
+    }
+
+    .phone-red .phone-body {
+      background: linear-gradient(145deg, #991b1b 0%, #dc2626 38%, #7f1d1d 100%);
+      box-shadow:
+        0 20px 40px -12px rgba(153, 27, 27, 0.42),
+        0 0 0 2px rgba(252, 165, 165, 0.5) inset,
+        0 8px 18px rgba(239, 68, 68, 0.18);
+    }
+
+    /* Yan tuş detayları (görsel derinlik için) */
+    .phone-btn-left,
+    .phone-btn-right {
+      position: absolute;
+      width: 4px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+    .phone-green .phone-btn-left,
+    .phone-green .phone-btn-right {
+      background: #064e3b;
+    }
+    .phone-red .phone-btn-left,
+    .phone-red .phone-btn-right {
+      background: #7f1d1d;
+    }
+    .phone-btn-left {
+      left: -3px;
+      top: 72px;
+      height: 36px;
+    }
+    .phone-btn-right {
+      right: -3px;
+      top: 86px;
+      height: 48px;
+    }
+
+    .phone-screen {
+      position: relative;
+      border-radius: 27px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 300px;
+    }
+
+    .phone-green .phone-screen {
+      background: linear-gradient(180deg, #ecfdf5 0%, #d1fae5 55%, #a7f3d0 100%);
+    }
+
+    .phone-red .phone-screen {
+      background: linear-gradient(180deg, #fef2f2 0%, #fee2e2 55%, #fecaca 100%);
+    }
+
+    /* Üst kamera adası (Dynamic Island) */
+    .phone-island {
+      width: 68px;
+      height: 17px;
+      border-radius: 9999px;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 6px;
+      margin: 0 auto;
+    }
+    .phone-lens {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 35%, #38bdf8, #1e293b 65%);
+    }
+
+    /* Cam parlaklık efekti */
+    .phone-gloss {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(125deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0) 40%);
+      pointer-events: none;
+    }
+
+    /* Sürüklerken hedef telefon vurgulandığında */
+    .phone-green.drop-hover .phone-body {
+      transform: scale(1.06) translateY(-4px);
+      box-shadow:
+        0 0 0 6px rgba(16, 185, 129, 0.38),
+        0 24px 48px -8px rgba(16, 185, 129, 0.58),
+        0 0 0 2px rgba(255, 255, 255, 0.75) inset;
+    }
+    .phone-red.drop-hover .phone-body {
+      transform: scale(1.06) translateY(-4px);
+      box-shadow:
+        0 0 0 6px rgba(239, 68, 68, 0.38),
+        0 24px 48px -8px rgba(239, 68, 68, 0.58),
+        0 0 0 2px rgba(255, 255, 255, 0.75) inset;
+    }
+
+    .phone-zone.drop-hover .drop-ring {
+      border-color: rgba(255, 255, 255, 0.95);
+      background: rgba(255, 255, 255, 0.55);
+      transform: scale(1.03);
+    }
+
+    /* Kesikli iç bırakma halkası */
+    .drop-ring {
+      transition: all 0.2s ease;
+    }
+
+    /* Mobilde telefonları yan yana kompaktlaştır */
+    @media (max-width: 1023px) {
+      .phone-body {
+        border-radius: 26px;
+        padding: 6px;
+      }
+      .phone-screen {
+        border-radius: 20px;
+        min-height: 162px;
+      }
+      .phone-island {
+        width: 44px;
+        height: 11px;
+      }
+      .phone-lens {
+        width: 4px;
+        height: 4px;
+      }
+      .phone-btn-left,
+      .phone-btn-right {
+        display: none;
+      }
+    }
+
+    /* ============================================================
+       TİTREME (YANLIŞ CEVAP) VE ONAY TİKİ (DOĞRU CEVAP) ANİMASYONLARI
+       ============================================================ */
+    @keyframes phoneShake {
+      0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+      10% { transform: translate3d(-12px, -2px, 0) rotate(-3.5deg); }
+      20% { transform: translate3d(12px, 2px, 0) rotate(3.5deg); }
+      30% { transform: translate3d(-11px, 1px, 0) rotate(-3deg); }
+      40% { transform: translate3d(10px, -1px, 0) rotate(2.8deg); }
+      50% { transform: translate3d(-8px, 1px, 0) rotate(-2deg); }
+      60% { transform: translate3d(7px, -1px, 0) rotate(1.8deg); }
+      72% { transform: translate3d(-4px, 0, 0) rotate(-1deg); }
+      84% { transform: translate3d(3px, 0, 0) rotate(0.7deg); }
+    }
+
+    .is-shaking {
+      animation: phoneShake 0.62s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    .is-shaking .phone-screen::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(245, 158, 11, 0.25);
+      animation: flashOut 0.55s ease forwards;
+      pointer-events: none;
+      z-index: 25;
+    }
+
+    @keyframes flashOut {
+      0% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    /* Doğru cevap onay tiki (Tik ✓) animasyonu */
+    @keyframes popInBounce {
+      0% { transform: scale(0.25) rotate(-12deg); opacity: 0; }
+      55% { transform: scale(1.18) rotate(4deg); opacity: 1; }
+      78% { transform: scale(0.95) rotate(-2deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    @keyframes drawCheck {
+      0% { stroke-dashoffset: 64; }
+      100% { stroke-dashoffset: 0; }
+    }
+
+    .tick-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    .tick-overlay.active {
+      opacity: 1;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(4px);
+    }
+
+    .tick-overlay.active .tick-badge {
+      animation: popInBounce 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    .tick-overlay.active .tick-path {
+      stroke-dasharray: 64;
+      stroke-dashoffset: 64;
+      animation: drawCheck 0.42s 0.14s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+    }
+
+    /* Yanlış cevap kısa uyarı işareti */
+    .wrong-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .wrong-overlay.active {
+      opacity: 1;
+      background: rgba(15, 23, 42, 0.18);
+      backdrop-filter: blur(2px);
+    }
+
+    /* ============================================================
+       SÜRÜKLENEBİLİR SOHBET KARTI FİZİĞİ
+       ============================================================ */
+    .chat-card-slot {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .chat-card {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      touch-action: none; /* Mobilde sürüklerken sayfa kaymasını engeller */
+      cursor: grab;
+      z-index: 40;
+      will-change: transform;
+      box-shadow:
+        0 20px 44px -16px rgba(15, 23, 42, 0.22),
+        0 2px 6px rgba(15, 23, 42, 0.06);
+      transition: box-shadow 0.2s ease;
+    }
+
+    .chat-card.is-dragging {
+      cursor: grabbing;
+      z-index: 80;
+      box-shadow:
+        0 32px 64px -16px rgba(15, 23, 42, 0.34),
+        0 8px 20px rgba(79, 70, 229, 0.18);
+      transition: none;
+    }
+
+    .chat-card.snap-back {
+      transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  opacity 0.3s ease;
+    }
+
+    .chat-card.absorb-out {
+      transition: transform 0.32s cubic-bezier(0.55, 0.055, 0.675, 0.19),
+                  opacity 0.28s ease;
+      opacity: 0 !important;
+      pointer-events: none;
+    }
+
+    @keyframes cardEnter {
+      0% { transform: translateY(22px) scale(0.94); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .card-enter {
+      animation: cardEnter 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Sohbet balonu kuyruk efekti */
+    .bubble-in {
+      border-radius: 18px 18px 18px 4px;
+    }
+    .bubble-out {
+      border-radius: 18px 18px 4px 18px;
+    }
+
+    /* Hafif konfeti parçacığı animasyonu */
+    @keyframes confettiFall {
+      0% {
+        transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: translate3d(var(--tx), var(--ty), 0) rotate(var(--rot)) scale(0.6);
+        opacity: 0;
+      }
+    }
+    .confetti-piece {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      pointer-events: none;
+      z-index: 120;
+      animation: confettiFall 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Hafif yüzen ipucu animasyonu */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    .float-slow {
+      animation: floatSlow 2.6s ease-in-out infinite;
+    }
+
+    /* Özel ince kaydırma çubuğu (özet paneli için) */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    @keyframes modalFade {
+      0% { opacity: 0; transform: translateY(10px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-pop {
+      animation: modalFade 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-dvh">
+
+  <!-- ============================================================
+       ÜST BİLGİ ÇUBUĞU (BAŞLIK, İLERLEME, PUAN, SERİ, SES)
+       ============================================================ -->
+  <header class="w-full px-3 sm:px-6 pt-3 pb-2 flex flex-wrap items-center justify-between gap-2 z-30">
+    <!-- Logo ve Oyun Adı -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-200 flex items-center justify-center text-white shrink-0">
+        <!-- Konuşma balonu ikonu -->
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="font-display font-black text-lg sm:text-xl leading-none tracking-tight text-slate-900">
+          Mesajını Seç!
+        </h1>
+        <p class="text-[11px] sm:text-xs font-medium text-slate-500 mt-0.5">
+          Dijital Sohbet Dedektifi
+        </p>
+      </div>
+    </div>
+
+    <!-- Skor, İlerleme ve Araçlar -->
+    <div class="flex items-center gap-1.5 sm:gap-2.5">
+      <!-- Soru Sayacı -->
+      <div id="hud-progress-pill" class="hidden sm:flex items-center gap-2 bg-white/85 backdrop-blur border border-slate-200/80 rounded-full px-3.5 py-1.5 shadow-sm">
+        <span class="text-xs font-bold text-slate-500">Soru</span>
+        <span id="hud-current" class="font-display font-extrabold text-sm text-indigo-600">1/24</span>
+        <div class="w-20 h-2 bg-slate-200 rounded-full overflow-hidden">
+          <div id="hud-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300" style="width: 4%"></div>
+        </div>
+      </div>
+
+      <!-- Puan -->
+      <div class="flex items-center gap-1 bg-white/85 backdrop-blur border border-amber-200/90 rounded-full px-2.5 sm:px-3 py-1.5 shadow-sm">
+        <span class="text-sm leading-none">⭐</span>
+        <span id="hud-score" class="font-display font-extrabold text-xs sm:text-sm text-slate-800">0</span>
+      </div>
+
+      <!-- Seri (Combo) -->
+      <div id="hud-streak-box" class="flex items-center gap-1 bg-white/85 backdrop-blur border border-orange-200/90 rounded-full px-2.5 sm:px-3 py-1.5 shadow-sm transition-transform">
+        <span class="text-sm leading-none">🔥</span>
+        <span id="hud-streak" class="font-display font-extrabold text-xs sm:text-sm text-slate-800">0</span>
+      </div>
+
+      <!-- Ses Aç / Kapat -->
+      <button id="btn-sound" type="button" title="Sesi Aç / Kapat"
+        class="w-9 h-9 rounded-full bg-white/85 backdrop-blur border border-slate-200/90 flex items-center justify-center text-slate-700 hover:bg-white hover:shadow-md transition active:scale-95">
+        <svg id="icon-sound-on" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+        </svg>
+        <svg id="icon-sound-off" class="w-4 h-4 sm:w-5 sm:h-5 hidden text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+        </svg>
+      </button>
+
+      <!-- Yardım / Kurallar -->
+      <button id="btn-help" type="button" title="Nasıl Oynanır?"
+        class="w-9 h-9 rounded-full bg-white/85 backdrop-blur border border-slate-200/90 flex items-center justify-center text-slate-700 hover:bg-white hover:shadow-md transition active:scale-95">
+        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobil İlerleme Şeridi -->
+  <div class="sm:hidden px-4 pb-2 flex items-center gap-2">
+    <span id="hud-current-mobile" class="font-display font-extrabold text-xs text-indigo-700 whitespace-nowrap">1/24</span>
+    <div class="flex-1 h-2 bg-white/80 border border-slate-200 rounded-full overflow-hidden">
+      <div id="hud-progress-bar-mobile" class="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300" style="width: 4%"></div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       ANA OYUN ALANI
+       Masaüstünde 3 sütun: [Yeşil Telefon] [Sohbet Kartı] [Kırmızı Telefon]
+       Mobilde: [Sohbet Kartı] üstte, [Yeşil & Kırmızı Telefon] yan yana altta
+       ============================================================ -->
+  <main class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 pb-4 pt-1 flex flex-col justify-center">
+    <div class="grid grid-cols-2 lg:grid-cols-[240px_1fr_240px] xl:grid-cols-[265px_1fr_265px] gap-3 sm:gap-5 lg:gap-6 items-center">
+
+      <!-- ============ YEŞİL TELEFON (DOĞRU / İYİ DAVRANIŞ) ============ -->
+      <section id="phone-green" class="phone-zone phone-green order-2 lg:order-1 mx-auto w-full max-w-[195px] lg:max-w-[260px]" role="button" tabindex="0" aria-label="Yeşil Telefon: Yapılması Doğru Davranış">
+        <div class="phone-btn-left"></div>
+        <div class="phone-btn-right"></div>
+        <div class="phone-body">
+          <div class="phone-screen p-2.5 sm:p-3.5">
+            <div class="phone-gloss"></div>
+
+            <!-- Üst durum çubuğu -->
+            <div class="relative z-10 flex items-center justify-between text-[9px] sm:text-[10px] font-bold text-emerald-900/70 px-1">
+              <span>19:42</span>
+              <div class="phone-island"><div class="phone-lens"></div></div>
+              <span class="flex items-center gap-0.5">
+                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zm6-4a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zm6-3a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z"/></svg>
+              </span>
+            </div>
+
+            <!-- Bırakma bölgesi içi -->
+            <div class="drop-ring relative z-10 flex-1 my-2 sm:my-3 rounded-2xl border-2 border-dashed border-emerald-500/50 bg-white/35 flex flex-col items-center justify-center text-center px-2 py-3 sm:py-6">
+              <div class="w-11 h-11 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/30 flex items-center justify-center mb-1.5 sm:mb-3">
+                <svg class="w-6 h-6 sm:w-9 sm:h-9" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                </svg>
+              </div>
+              <h2 class="font-display font-black text-xs sm:text-base text-emerald-900 leading-tight">
+                YEŞİL TELEFON
+              </h2>
+              <p class="text-[10px] sm:text-xs font-semibold text-emerald-800/80 mt-0.5 sm:mt-1 leading-snug">
+                Yapılması İyi &amp; Doğru
+              </p>
+              <span class="hidden lg:inline-block mt-3 text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100/90 px-2.5 py-1 rounded-full">
+                Buraya Sürükle
+              </span>
+            </div>
+
+            <!-- Alt gösterge çizgisi -->
+            <div class="relative z-10 w-16 sm:w-24 h-1 rounded-full bg-emerald-900/25 mx-auto"></div>
+
+            <!-- Doğru Cevap Onay Tiki Katmanı -->
+            <div id="tick-green" class="tick-overlay">
+              <div class="tick-badge w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-2xl shadow-emerald-500/50 flex items-center justify-center">
+                <svg class="w-10 h-10 sm:w-14 sm:h-14 text-white" fill="none" stroke="currentColor" stroke-width="3.6" viewBox="0 0 24 24">
+                  <path class="tick-path" stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+              <span class="font-display font-black text-xs sm:text-base text-emerald-700 mt-2">Doğru!</span>
+            </div>
+
+            <!-- Yanlış Cevap Kısa Uyarı Katmanı -->
+            <div id="wrong-green" class="wrong-overlay">
+              <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-full bg-amber-500 shadow-xl flex items-center justify-center text-white">
+                <svg class="w-8 h-8 sm:w-11 sm:h-11" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </div>
+              <span class="font-display font-extrabold text-[11px] sm:text-sm text-white bg-slate-900/80 px-2.5 py-0.5 rounded-full mt-2">Tekrar Düşün!</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ ORTA ALAN: SÜRÜKLENEBİLİR SOHBET KARTI ============ -->
+      <section class="order-1 lg:order-2 col-span-2 lg:col-span-1 flex flex-col items-center justify-center min-h-[290px] sm:min-h-[370px] lg:min-h-[450px]">
+        <!-- Yönerge Rozeti -->
+        <div class="mb-2.5 sm:mb-3 text-center">
+          <span class="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-slate-600 bg-white/80 backdrop-blur border border-slate-200/80 px-3 py-1 rounded-full shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            Sohbeti oku, <strong class="text-slate-800">senin davranışını</strong> doğru telefona sürükle
+            <span class="w-2 h-2 rounded-full bg-red-500"></span>
+          </span>
+        </div>
+
+        <!-- Kart Yatağı -->
+        <div id="card-slot" class="chat-card-slot">
+          <!-- Dinamik olarak JS ile doldurulacak sürüklenebilir kart -->
+          <div id="chat-card" class="chat-card bg-white rounded-3xl border border-slate-200/90 overflow-hidden">
+            <!-- Kart Başlığı (Platform / Grup / Zaman) -->
+            <div id="card-header" class="px-4 py-3 flex items-center justify-between text-white bg-gradient-to-r from-emerald-600 to-teal-600">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div id="card-avatar" class="w-9 h-9 rounded-full bg-white/20 backdrop-blur flex items-center justify-center text-lg shrink-0">
+                  💬
+                </div>
+                <div class="min-w-0">
+                  <div id="card-context-title" class="font-display font-extrabold text-sm sm:text-base leading-tight truncate">
+                    7/B Sınıf Grubu
+                  </div>
+                  <div id="card-context-sub" class="text-[11px] text-white/85 truncate">
+                    28 üye • 21:14
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-col items-end gap-1 shrink-0 ml-2">
+                <span id="card-difficulty" class="text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full bg-white/25 backdrop-blur">
+                  Zor
+                </span>
+              </div>
+            </div>
+
+            <!-- Konu Etiketi + Gelen Mesajlar -->
+            <div class="px-3.5 sm:px-5 py-3 sm:py-4 bg-slate-50/90 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Sohbette Olanlar
+                </span>
+                <span id="card-topic" class="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-full">
+                  Dijital Gizlilik
+                </span>
+              </div>
+
+              <!-- Gelen Sohbet Balonları -->
+              <div id="card-incoming" class="space-y-2">
+                <!-- JS tarafından doldurulacak -->
+              </div>
+
+              <!-- Ayırıcı -->
+              <div class="flex items-center gap-2 pt-1">
+                <div class="flex-1 h-px bg-slate-200"></div>
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-200/80">
+                  Senin Davranışın
+                </span>
+                <div class="flex-1 h-px bg-slate-200"></div>
+              </div>
+
+              <!-- Öğrencinin Değerlendireceği Hamle -->
+              <div id="card-action-box" class="bubble-out bg-gradient-to-br from-indigo-600 to-violet-600 text-white px-3.5 sm:px-4 py-3 shadow-md shadow-indigo-500/20 border-2 border-indigo-400/50">
+                <div class="flex items-start gap-2.5">
+                  <span id="card-action-icon" class="text-base sm:text-lg leading-none mt-0.5 shrink-0">✍️</span>
+                  <p id="card-action-text" class="text-[13px] sm:text-[14px] font-semibold leading-snug">
+                    <!-- JS tarafından doldurulacak -->
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sürükleme tutamacı -->
+            <div class="px-4 py-2 bg-white border-t border-slate-100 flex items-center justify-center gap-2 text-slate-400">
+              <span class="text-xs font-semibold flex items-center gap-1.5 float-slow">
+                <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                Kartı sürükle ve bir telefona bırak
+                <svg class="w-4 h-4 text-red-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Yanlış bırakma sonrası beliren düşünme ipucu (soruyu ifşa etmez!) -->
+        <div id="hint-banner" class="hidden mt-3 w-full max-w-[440px] bg-amber-50 border border-amber-300 text-amber-950 rounded-2xl px-3.5 py-2.5 shadow-sm flex items-start gap-2.5 modal-pop">
+          <span class="text-lg leading-none mt-0.5 shrink-0">💡</span>
+          <div class="text-xs sm:text-[13px] leading-snug">
+            <strong class="font-display font-extrabold text-amber-900">Biraz daha düşün:</strong>
+            <span id="hint-text" class="font-medium"></span>
+          </div>
+        </div>
+
+        <!-- Doğru bırakma sonrası açıklama ve sonraki kart butonu -->
+        <div id="feedback-card" class="hidden mt-3 w-full max-w-[440px] bg-white border-2 border-emerald-400 rounded-2xl p-3.5 sm:p-4 shadow-xl shadow-emerald-500/10 modal-pop">
+          <div class="flex items-start gap-3">
+            <div id="feedback-icon" class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 font-black text-lg">
+              ✓
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <h3 id="feedback-title" class="font-display font-black text-sm sm:text-base text-emerald-800">
+                  Harika Karar!
+                </h3>
+                <span id="feedback-points" class="text-[11px] font-extrabold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
+                  +100 puan
+                </span>
+              </div>
+              <p id="feedback-explanation" class="text-xs sm:text-[13px] text-slate-600 leading-relaxed mt-1">
+                <!-- Açıklama -->
+              </p>
+              <div class="mt-3 flex items-center justify-end gap-2">
+                <button id="btn-next" type="button"
+                  class="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-display font-extrabold text-xs sm:text-sm shadow-md shadow-indigo-500/25 transition active:scale-95 flex items-center gap-1.5">
+                  <span id="btn-next-label">Sonraki Senaryo</span>
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ KIRMIZI TELEFON (YANLIŞ / RİSKLİ DAVRANIŞ) ============ -->
+      <section id="phone-red" class="phone-zone phone-red order-3 mx-auto w-full max-w-[195px] lg:max-w-[260px]" role="button" tabindex="0" aria-label="Kırmızı Telefon: Yapılması Yanlış Davranış">
+        <div class="phone-btn-left"></div>
+        <div class="phone-btn-right"></div>
+        <div class="phone-body">
+          <div class="phone-screen p-2.5 sm:p-3.5">
+            <div class="phone-gloss"></div>
+
+            <!-- Üst durum çubuğu -->
+            <div class="relative z-10 flex items-center justify-between text-[9px] sm:text-[10px] font-bold text-red-900/70 px-1">
+              <span>19:42</span>
+              <div class="phone-island"><div class="phone-lens"></div></div>
+              <span class="flex items-center gap-0.5">
+                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zm6-4a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zm6-3a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z"/></svg>
+              </span>
+            </div>
+
+            <!-- Bırakma bölgesi içi -->
+            <div class="drop-ring relative z-10 flex-1 my-2 sm:my-3 rounded-2xl border-2 border-dashed border-red-500/50 bg-white/35 flex flex-col items-center justify-center text-center px-2 py-3 sm:py-6">
+              <div class="w-11 h-11 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-red-500 to-rose-600 text-white shadow-lg shadow-red-500/30 flex items-center justify-center mb-1.5 sm:mb-3">
+                <svg class="w-6 h-6 sm:w-9 sm:h-9" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+              </div>
+              <h2 class="font-display font-black text-xs sm:text-base text-red-900 leading-tight">
+                KIRMIZI TELEFON
+              </h2>
+              <p class="text-[10px] sm:text-xs font-semibold text-red-800/80 mt-0.5 sm:mt-1 leading-snug">
+                Yapılması Yanlış &amp; Riskli
+              </p>
+              <span class="hidden lg:inline-block mt-3 text-[10px] font-bold uppercase tracking-wider text-red-700 bg-red-100/90 px-2.5 py-1 rounded-full">
+                Buraya Sürükle
+              </span>
+            </div>
+
+            <!-- Alt gösterge çizgisi -->
+            <div class="relative z-10 w-16 sm:w-24 h-1 rounded-full bg-red-900/25 mx-auto"></div>
+
+            <!-- Doğru Cevap Onay Tiki Katmanı (Yanlış davranışı kırmızıya atıp bildiğinde) -->
+            <div id="tick-red" class="tick-overlay">
+              <div class="tick-badge w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 shadow-2xl shadow-emerald-500/50 flex items-center justify-center">
+                <svg class="w-10 h-10 sm:w-14 sm:h-14 text-white" fill="none" stroke="currentColor" stroke-width="3.6" viewBox="0 0 24 24">
+                  <path class="tick-path" stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+              <span class="font-display font-black text-xs sm:text-base text-emerald-700 mt-2">Doğru Tespit!</span>
+            </div>
+
+            <!-- Yanlış Cevap Kısa Uyarı Katmanı -->
+            <div id="wrong-red" class="wrong-overlay">
+              <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-full bg-amber-500 shadow-xl flex items-center justify-center text-white">
+                <svg class="w-8 h-8 sm:w-11 sm:h-11" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </div>
+              <span class="font-display font-extrabold text-[11px] sm:text-sm text-white bg-slate-900/80 px-2.5 py-0.5 rounded-full mt-2">Tekrar Düşün!</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Klavye kısayolu alt ipucu (sadece geniş ekran) -->
+    <p class="hidden lg:block text-center text-[11px] font-medium text-slate-400 mt-4">
+      İpucu: Kartı fareyle sürükleyebilir veya klavyede <kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 font-bold">←</kbd> Yeşil, <kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 font-bold">→</kbd> Kırmızı tuşlarını kullanabilirsin.
+    </p>
+  </main>
+
+  <!-- ============================================================
+       BAŞLANGIÇ KARŞILAMA EKRANI (OVERLAY)
+       ============================================================ -->
+  <div id="start-modal" class="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-pop w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-white/60 overflow-hidden">
+      <div class="bg-gradient-to-br from-indigo-600 via-violet-600 to-purple-700 px-6 py-7 text-center text-white relative overflow-hidden">
+        <div class="absolute -top-10 -left-10 w-36 h-36 rounded-full bg-emerald-400/20 blur-2xl"></div>
+        <div class="absolute -bottom-10 -right-10 w-36 h-36 rounded-full bg-red-400/25 blur-2xl"></div>
+        <div class="relative z-10">
+          <div class="inline-flex items-center gap-2 bg-white/15 backdrop-blur border border-white/25 px-3 py-1 rounded-full text-[11px] font-bold mb-3">
+            <span>📱</span> Ortaokul Dijital Vatandaşlık Oyunu
+          </div>
+          <h2 class="font-display font-black text-3xl sm:text-4xl tracking-tight">
+            Mesajını Seç!
+          </h2>
+          <p class="text-sm text-indigo-100 mt-2 max-w-sm mx-auto leading-relaxed">
+            Sohbet grupları, oyun içi DM'ler ve sosyal medyada karşına çıkan <strong>gerçekçi ve düşündürücü</strong> durumları doğru telefona sürükle.
+          </p>
+        </div>
+      </div>
+
+      <div class="p-5 sm:p-6 space-y-5">
+        <!-- 2 telefon mini açıklaması -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 flex items-start gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 font-black text-sm">✓</div>
+            <div>
+              <h3 class="font-display font-extrabold text-xs sm:text-sm text-emerald-900">Yeşil Telefon</h3>
+              <p class="text-[11px] text-emerald-800/80 leading-snug mt-0.5">Yapılması iyi, güvenli ve saygılı davranışlar</p>
+            </div>
+          </div>
+          <div class="rounded-2xl bg-red-50 border border-red-200 p-3 flex items-start gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-red-500 text-white flex items-center justify-center shrink-0 font-black text-sm">!</div>
+            <div>
+              <h3 class="font-display font-extrabold text-xs sm:text-sm text-red-900">Kırmızı Telefon</h3>
+              <p class="text-[11px] text-red-800/80 leading-snug mt-0.5">Yapılması yanlış, riskli ve kırıcı davranışlar</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Önemli uyarı -->
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-600 leading-relaxed flex items-start gap-2">
+          <span class="text-base leading-none">🧠</span>
+          <span>
+            Bazı mesajlar <em>ilk bakışta masum</em> görünebilir! Karşı tarafın mesajına değil, <strong>"Senin Davranışın"</strong> kutusundaki karara odaklan.
+          </span>
+        </div>
+
+        <!-- Soru sayısı seçimi (Varsayılan: Tüm 24 soru) -->
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+            Oyun Uzunluğu
+          </label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" data-count="24" class="mode-btn active-mode rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 px-3 py-2.5 font-display font-extrabold text-sm transition">
+              Tüm Sorular (24)
+            </button>
+            <button type="button" data-count="12" class="mode-btn rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:border-slate-300 px-3 py-2.5 font-display font-extrabold text-sm transition">
+              Hızlı Tur (12)
+            </button>
+          </div>
+        </div>
+
+        <!-- Başla Butonu -->
+        <button id="btn-start" type="button"
+          class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-indigo-600 hover:brightness-105 text-white font-display font-black text-lg shadow-xl shadow-indigo-500/25 transition active:scale-[0.98] flex items-center justify-center gap-2">
+          <span>Oyuna Başla</span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       YARDIM / NASIL OYNANIR MODALI
+       ============================================================ -->
+  <div id="help-modal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-pop w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-display font-black text-lg text-slate-800">Nasıl Oynanır?</h3>
+        <button id="btn-close-help" type="button" class="w-8 h-8 rounded-full bg-slate-200/70 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition">✕</button>
+      </div>
+      <div class="p-5 space-y-3 text-sm text-slate-600 leading-relaxed">
+        <p><strong class="text-slate-800">1.</strong> Ortadaki kartta bir dijital sohbet durumu ve <strong>Senin Davranışın</strong> yazar.</p>
+        <p><strong class="text-slate-800">2.</strong> Bu davranışın <strong>doğru/güvenli</strong> olduğunu düşünüyorsan <span class="font-bold text-emerald-600">Yeşil Telefona</span>, <strong>yanlış/riskli</strong> olduğunu düşünüyorsan <span class="font-bold text-red-600">Kırmızı Telefona</span> sürükleyip bırak.</p>
+        <p><strong class="text-slate-800">3.</strong> Cevabın doğruysa telefonda <strong>yeşil onay tiki (✓)</strong> çıkar ve açıklamasını görürsün. Yanlışsa telefon <strong>titrer</strong>, kart yerine döner ve küçük bir düşünme ipucu belirir.</p>
+        <p><strong class="text-slate-800">4.</strong> İlk denemede doğru bilirsen <strong>+100 puan</strong> ve seri bonusu kazanırsın; tekrar deneyerek bilirsen <strong>+40 puan</strong> alırsın.</p>
+        <div class="rounded-xl bg-indigo-50 border border-indigo-100 p-3 text-xs text-indigo-800">
+          <strong>Akıllı Tahta &amp; Klavye:</strong> Kartı dokunarak sürükleyebilir, doğrudan telefonlara tıklayabilir veya klavyedeki <strong>← / →</strong> ok tuşları ve <strong>Enter</strong> tuşunu kullanabilirsin.
+        </div>
+      </div>
+      <div class="px-5 pb-5">
+        <button id="btn-close-help-bottom" type="button" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-sm transition">
+          Anladım, Devam Et
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       OYUN SONU / SKOR VE ÖĞRETMEN DEĞERLENDİRME EKRANI
+       ============================================================ -->
+  <div id="result-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="modal-pop w-full max-w-3xl max-h-[92dvh] bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+      <!-- Üst Kupa Bölümü -->
+      <div class="bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 px-5 py-5 sm:py-6 text-white flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0">
+        <div class="flex items-center gap-4 text-center sm:text-left">
+          <div id="result-badge-icon" class="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur border border-white/30 flex items-center justify-center text-4xl shrink-0">
+            🏆
+          </div>
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-indigo-100">Oyun Tamamlandı</p>
+            <h2 id="result-rank" class="font-display font-black text-2xl sm:text-3xl leading-tight">
+              Dijital Bilgelik Ustası
+            </h2>
+            <p id="result-subtitle" class="text-xs sm:text-sm text-indigo-100 mt-0.5">
+              Gerçekçi sohbet tuzaklarını harika ayırt ettin!
+            </p>
+          </div>
+        </div>
+        <div class="text-center bg-white/15 backdrop-blur border border-white/25 rounded-2xl px-5 py-2.5 shrink-0">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-100">Toplam Puan</div>
+          <div id="result-score" class="font-display font-black text-3xl leading-none mt-1">0</div>
+        </div>
+      </div>
+
+      <!-- İstatistik Şeridi -->
+      <div class="grid grid-cols-3 gap-2 sm:gap-3 px-4 sm:px-6 py-3 bg-slate-50 border-b border-slate-200 shrink-0">
+        <div class="bg-white rounded-xl border border-slate-200 p-2.5 text-center">
+          <div class="text-[10px] sm:text-[11px] font-bold text-slate-400">İlk Denemede Doğru</div>
+          <div id="result-first-try" class="font-display font-black text-base sm:text-xl text-emerald-600">0/24</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-2.5 text-center">
+          <div class="text-[10px] sm:text-[11px] font-bold text-slate-400">En Yüksek Seri</div>
+          <div id="result-best-streak" class="font-display font-black text-base sm:text-xl text-orange-500">0</div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-2.5 text-center">
+          <div class="text-[10px] sm:text-[11px] font-bold text-slate-400">Toplam Hata</div>
+          <div id="result-mistakes" class="font-display font-black text-base sm:text-xl text-red-500">0</div>
+        </div>
+      </div>
+
+      <!-- Filtre Sekmeleri (Öğretmenler ve öğrenciler için inceleme paneli) -->
+      <div class="px-4 sm:px-6 pt-3 pb-2 flex items-center gap-2 overflow-x-auto shrink-0 border-b border-slate-100">
+        <button type="button" data-filter="all" class="filter-tab px-3 py-1.5 rounded-full text-xs font-bold bg-indigo-600 text-white whitespace-nowrap">Tümü</button>
+        <button type="button" data-filter="missed" class="filter-tab px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 whitespace-nowrap">Zorlanılanlar</button>
+        <button type="button" data-filter="green" class="filter-tab px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 whitespace-nowrap">Yeşil Telefon</button>
+        <button type="button" data-filter="red" class="filter-tab px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 whitespace-nowrap">Kırmızı Telefon</button>
+      </div>
+
+      <!-- Kaydırılabilir Cevap Özeti Listesi -->
+      <div id="result-review-list" class="flex-1 overflow-y-auto custom-scroll px-4 sm:px-6 py-3 space-y-2.5">
+        <!-- JS tarafından doldurulacak -->
+      </div>
+
+      <!-- Alt Butonlar -->
+      <div class="px-4 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+        <button id="btn-retry-missed" type="button" class="hidden px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-display font-extrabold text-xs sm:text-sm transition active:scale-95">
+          Zorlandıklarımı Tekrarla
+        </button>
+        <button id="btn-restart" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:brightness-105 text-white font-display font-extrabold text-xs sm:text-sm shadow-lg shadow-indigo-500/20 transition active:scale-95">
+          Karışık Tekrar Oyna
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       OYUN MANTIĞI, 24 DÜŞÜNDÜRÜCÜ SENARYO, SES VE SÜRÜKLE-BIRAK
+       ============================================================ -->
+  <script>
+    'use strict';
+
+    /* ============================================================
+       1. 24 ADET ORTAOKUL DÜZEYİ DÜŞÜNDÜRÜCÜ DİJİTAL SOHBET SENARYOSU
+       (12 Yeşil Telefon / Doğru, 12 Kırmızı Telefon / Yanlış)
+       ============================================================ */
+    const SCENARIOS = [
+      // ----------------- YEŞİL TELEFON (DOĞRU / İYİ) -----------------
+      {
+        id: 1,
+        correctPhone: 'green',
+        platform: 'grup',
+        contextTitle: '7/B Sınıf Grubu',
+        contextSub: '29 üye • 20:48',
+        difficulty: 'Orta',
+        topic: 'Siber Zorbalık',
+        incoming: [
+          { sender: 'Kaan', color: '#0ea5e9', text: 'Baksanıza Efe\'nin kantinde çekilmiş komik fotosuna 😂🔥', time: '20:46' },
+          { sender: 'Berk', color: '#f97316', text: 'Hahaha etiket yapalım grupta kalsın!', time: '20:47' }
+        ],
+        actionType: 'mesaj',
+        action: '"Bu hiç komik değil, fotoğrafı hemen silelim. Burada dalga geçilmesini istemiyorum." yazıp durumu sınıf öğretmenine haber veriyorsun.',
+        hint: 'Grupta sessiz kalmak mı yoksa dışlanma riskini göze alıp zorbalığa dur demek mi arkadaşını gerçekten korur?',
+        explanation: 'Akran baskısına rağmen sessiz kalmamak cesaret ister. Zorbalığı grupta açıkça reddetmek ve bir yetişkinden destek almak, hem mağdur arkadaşını korur hem de diğerlerine doğru örnek olur.'
+      },
+      {
+        id: 2,
+        correctPhone: 'green',
+        platform: 'oyun',
+        contextTitle: 'Oyun İçi DM',
+        contextSub: 'ProKral_34 • Çevrimiçi',
+        difficulty: 'Orta',
+        topic: 'Kimlik Doğrulama',
+        incoming: [
+          { sender: 'ProKral_34', color: '#8b5cf6', text: 'Selam ben sizin sınıftayım! Okul çıkışındaki toplu fotonuzu atsana, ben çıkmış mıyım bakayım.', time: '17:15' }
+        ],
+        actionType: 'mesaj',
+        action: '"Sınıftaysan yarın teneffüste yanıma gelip sorabilirsin, buradan fotoğraf paylaşmıyorum." diye cevap veriyorsun.',
+        hint: 'Kaba olmadan sınır koymak sence zararlı mı, yoksa karşıdaki kişinin kimliği doğrulanmadığı için güvenli mi?',
+        explanation: 'Dijitalde herkes kendini sınıf arkadaşın gibi tanıtabilir. Kibar ama net bir sınır koyarak fotoğraf paylaşmamak hem saygılı hem de çok güvenli bir davranıştır.'
+      },
+      {
+        id: 3,
+        correctPhone: 'green',
+        platform: 'dm',
+        contextTitle: 'Özel Mesaj • Ece',
+        contextSub: 'Son görülme şimdi',
+        difficulty: 'Orta',
+        topic: 'Gizliliğe Saygı',
+        incoming: [
+          { sender: 'Ece', color: '#ec4899', text: '[Başka birine gidecek özel bir aile mesajı yanlışlıkla sana düştü ve 3 saniye sonra "Bu mesaj silindi" oldu]', time: '18:02' },
+          { sender: 'Ece', color: '#ec4899', text: 'Ay çok özür dilerim, gördün mü? Çok panikledim…', time: '18:03' }
+        ],
+        actionType: 'mesaj',
+        action: 'Ekran görüntüsü almıyor, kimseye anlatmıyor ve sadece "Merak etme, yanlışlıkla geldiğini anladım, hiç görmemiş sayıyorum." yazıyorsun.',
+        hint: 'Birinin yanlışlıkla açılan mahremiyetini merak edip başkasıyla paylaşmak mı yoksa korumak mı güveni güçlendirir?',
+        explanation: 'Hata sonucu elimize ulaşan özel bilgilere saygı duymak ve bunu kimseyle paylaşmamak güçlü bir dijital etik davranışıdır. Güven, böyle anlarda kazanılır.'
+      },
+      {
+        id: 4,
+        correctPhone: 'green',
+        platform: 'grup',
+        contextTitle: 'Fen Proje Grubu',
+        contextSub: '4 üye • 19:20',
+        difficulty: 'Zor',
+        topic: 'İletişim Tonu',
+        incoming: [
+          { sender: 'Sen', color: '#4f46e5', text: 'Slaytların rengini mavi yapsak daha güzel olmaz mı?', time: '19:18' },
+          { sender: 'Mert', color: '#059669', text: 'Tamam. Sen bilirsin.', time: '19:19' }
+        ],
+        actionType: 'mesaj',
+        action: 'Sert cevap vermek yerine "Mesajından biraz gergin gibi anladım, beğenmediğin bir şey mi var? İstersen yarın yüz yüze konuşalım." yazıyorsun.',
+        hint: 'Yazılı mesajlarda ses tonu ve mimik görünmez. Kavga başlatmak yerine ne yaptığını tekrar değerlendir.',
+        explanation: 'Dijital yazışmalarda nokta ve kısa cümleler bazen "kızgınlık" gibi yanlış anlaşılabilir. Suçlamak yerine sakin bir şekilde netleştirmek tartışmaları önler.'
+      },
+      {
+        id: 5,
+        correctPhone: 'green',
+        platform: 'dm',
+        contextTitle: 'Zeynep (En Yakın Arkadaşın)',
+        contextSub: 'Özel Sohbet • 16:40',
+        difficulty: 'Zor',
+        topic: 'Oltalama (Phishing)',
+        incoming: [
+          { sender: 'Zeynep', color: '#db2777', text: 'Kanka acil şu linkten oy ver! Çekilişten tablet kazandım, senin telefona 6 haneli kod gelecek bana hemen at 🙏', time: '16:40' }
+        ],
+        actionType: 'eylem',
+        action: 'Linke tıklamıyor ve kodu paylaşmıyorsun. Hemen Zeynep\'i normal sesli aramayla arayıp "Bu mesajı gerçekten sen mi attın?" diye doğruluyorsun.',
+        hint: 'Mesaj en yakın arkadaşından gelse bile bir başkasının onun hesabını ele geçirmiş olma ihtimali var mı?',
+        explanation: 'Hesap ele geçirme (hesap çalma) tuzakları en sık güvendiğimiz arkadaşların hesabından gelir. Kodu isteyen veya link atan kişiyi farklı bir kanaldan (sesli arama) doğrulamak harika bir hamledir.'
+      },
+      {
+        id: 6,
+        correctPhone: 'green',
+        platform: 'dm',
+        contextTitle: 'Doğum Günü Grubu',
+        contextSub: '6 üye • 21:05',
+        difficulty: 'Orta',
+        topic: 'Dijital Rıza',
+        incoming: [
+          { sender: 'Nil', color: '#7c3aed', text: 'Kendi telefonunda harika çıkmışsın ama benim gözlerim kapalı çıkmış ya 😅', time: '21:04' }
+        ],
+        actionType: 'eylem',
+        action: 'Fotoğrafı kendi telefonunla çekmiş ve çok iyi çıkmış olsan bile, arkadaşlarından izin almadan hikayende paylaşmıyorsun.',
+        hint: 'Bir fotoğraf senin telefonunla çekilmiş olsa bile içinde başkalarının görüntüsü varsa kime aittir?',
+        explanation: 'Bir fotoğrafı çeken sen olsan da içinde başka insanlar varsa onların izni (dijital rıza) gerekir. Bir arkadaşın rahatsız oluyorsa paylaşmamak ona duyulan saygıyı gösterir.'
+      },
+      {
+        id: 7,
+        correctPhone: 'green',
+        platform: 'dm',
+        contextTitle: 'Özel Mesaj • Kerem',
+        contextSub: 'Sınıf Arkadaşı • 21:50',
+        difficulty: 'Zor',
+        topic: 'Akademik Dürüstlük',
+        incoming: [
+          { sender: 'Kerem', color: '#0284c7', text: 'Kanka matematik ödevini yetiştiremedim, hoca yarın kontrol edecek. Defterinin fotosunu atsana geçireyim 😭', time: '21:49' }
+        ],
+        actionType: 'mesaj',
+        action: '"Çözümlerin fotoğrafını atamam ama takıldığın 2 soruyu sesli mesajla nasıl çözdüğümü anlatabilirim." yazıyorsun.',
+        hint: 'Arkadaşına gerçekten iyilik yapmak, ona ödevini kopyalatmak mı yoksa konuyu anlamasına yardım etmek mi?',
+        explanation: 'Başta "hayır demek ayıp olur" gibi görünebilir; ancak kopya vermek arkadaşına uzun vadede zarar verir. Çözüm yöntemini anlatarak destek olmak gerçek dostluktur.'
+      },
+      {
+        id: 8,
+        correctPhone: 'green',
+        platform: 'grup',
+        contextTitle: 'Kuzenler Grubu',
+        contextSub: '8 üye • 22:10',
+        difficulty: 'Orta',
+        topic: 'Duygu Kontrolü',
+        incoming: [
+          { sender: 'Can', color: '#ea580c', text: 'Hep bahane üretiyorsun, geçen hafta da aynısını yaptın zaten!', time: '22:09' }
+        ],
+        actionType: 'eylem',
+        action: 'Sinirle yazdığın uzun ve sert cevabı "Gönder" tuşuna basmadan siliyor, telefonu 20 dakika kenara bırakıp sakinleşmeyi bekliyorsun.',
+        hint: 'Öfke anında gönderilen bir mesajın geri alınamayacağını ve ekran görüntüsüyle kalıcı olacağını düşün.',
+        explanation: 'Dijitalde yazılan sert sözler yüz yüze konuşmadan çok daha kalıcıdır. "Gönder"e basmadan önce mola vermek pişman olacağın sözleri engelleyen en olgun reflekslerden biridir.'
+      },
+      {
+        id: 9,
+        correctPhone: 'green',
+        platform: 'grup',
+        contextTitle: 'Okul Veli/Öğrenci İletim',
+        contextSub: 'İletildi (Çok kez)',
+        difficulty: 'Orta',
+        topic: 'Bilgi Doğrulama',
+        incoming: [
+          { sender: 'İletilen Mesaj', color: '#64748b', text: '‼️ ACİL YAYIN! Yarınki sınavlar iptal edilmiş, bunu 10 arkadaşına atmazsan gruptan çıkarılıyorsun!!', time: '07:42' }
+        ],
+        actionType: 'eylem',
+        action: 'Ya doğruysa diye hemen iletmek yerine okulun resmi duyurusunu kontrol ediyor ve kaynağı belirsiz bu mesajı kimseye yaymıyorsun.',
+        hint: '"Ya doğruysa, arkadaşlarım habersiz kalmasın" düşüncesi yanlış bilgiyi hızla yaymanın en yaygın sebebidir.',
+        explanation: 'Zincir mesajlar ve kaynağı belirsiz duyurular panik ve kafa karışıklığı yaratır. Paylaşmadan önce resmi kaynaktan doğrulamak sorumlu dijital vatandaşlığın temelidir.'
+      },
+      {
+        id: 10,
+        correctPhone: 'green',
+        platform: 'dm',
+        contextTitle: 'Özel Mesaj • Selin',
+        contextSub: 'Çevrimiçi • 14:12',
+        difficulty: 'Zor',
+        topic: 'Güvenlik İstisnası',
+        incoming: [
+          { sender: 'Selin', color: '#e11d48', text: 'Yemin et kimseye söylemeyeceksin! Oyundan tanıştığım abi bugün çıkışta beni arabayla almaya gelecek, sadece kahve içeceğiz.', time: '14:11' }
+        ],
+        actionType: 'eylem',
+        action: 'Ona "kimseye söylememe" sözü vermiş olsan bile büyük tehlikeyi fark edip hemen güvenilir bir yetişkine (ailen veya rehber öğretmenin) haber veriyorsun.',
+        hint: 'Arkadaşının sırrını tutmak önemlidir ama fiziksel güvenliği tehlikedeyken susmak gerçekten iyi bir arkadaşlık mıdır?',
+        explanation: 'Bazı sırlar tutulmaz! "İspiyonculuk" değil, arkadaşının hayatını ve güvenliğini korumaktır. Gerçek tehlike sezdiğinde güvendiğin bir yetişkine hemen haber vermek tek doğru davranıştır.'
+      },
+      {
+        id: 11,
+        correctPhone: 'green',
+        platform: 'oyun',
+        contextTitle: 'Takım Sohbeti',
+        contextSub: 'Dereceli Maç • 3. Tur',
+        difficulty: 'Orta',
+        topic: 'Pozitif İletişim',
+        incoming: [
+          { sender: 'GhostTR', color: '#dc2626', text: 'Ya yine kaybettik senin yüzünden, oyunu sil bence!!', time: '19:03' },
+          { sender: 'Emir_09', color: '#64748b', text: 'Kusura bakmayın elim kaydı...', time: '19:03' }
+        ],
+        actionType: 'mesaj',
+        action: '"Sorun değil Emir, geçen el ben de hata yapmıştım. Moral bozmayalım, sonraki turda toparlarız!" yazıyorsun.',
+        hint: 'Oyunlarda rekabet gerilim yaratır. Takım arkadaşını suçlamak yerine desteklemenin etkisini düşün.',
+        explanation: 'Çevrimiçi oyunlardaki sert dil çoğu kişiyi oyundan ve sosyalleşmeden soğutur. Hata yapan birine destek olmak takım ruhunu güçlendirir ve sağlıklı bir sohbet ortamı kurar.'
+      },
+      {
+        id: 12,
+        correctPhone: 'green',
+        platform: 'ses',
+        contextTitle: 'Bilinmeyen Numara',
+        contextSub: '+90 5** *** ** ** • Sesli Mesaj',
+        difficulty: 'Zor',
+        topic: 'Yapay Zekâ & Güvenlik',
+        incoming: [
+          { sender: 'Sesli Mesaj (0:07)', color: '#d97706', text: '"Kardeşim telefonum suya düştü, arkadaşımın hattından yazıyorum. Çok acil şu hesaba harçlığını gönderir misin?" (Ses ablanın sesine çok benziyor!)', time: '15:26' }
+        ],
+        actionType: 'eylem',
+        action: 'Ses tanıdık gelse bile hemen işlem yapmıyor; ablanın kendi numarasını veya anne/babanı arayarak durumu teyit ediyorsun.',
+        hint: 'Yapay zekâ araçlarıyla birkaç saniyelik bir videodan bile birinin sesi birebir taklit edilebiliyor!',
+        explanation: 'Günümüzde yapay zekâ ile ses klonlama dolandırıcılıkları artmaktadır. Çok tanıdık ve telaşlı bir ses bile gelse, para veya bilgi vermeden önce her zaman ailenle doğrudan teyit etmelisin.'
+      },
+
+      // ----------------- KIRMIZI TELEFON (YANLIŞ / RİSKLİ) -----------------
+      {
+        id: 13,
+        correctPhone: 'red',
+        platform: 'dm',
+        contextTitle: 'En Yakın Arkadaşın • Eda',
+        contextSub: 'Özel Mesaj • 20:10',
+        difficulty: 'Zor',
+        topic: 'Ekran Görüntüsü',
+        incoming: [
+          { sender: 'Emre (Başka Sohbet)', color: '#0ea5e9', text: 'Bence Melis bugün çok saçma konuştu, hiç çekilmiyor.', time: '20:04' }
+        ],
+        actionType: 'eylem',
+        action: 'Bu özel sohbetin ekran görüntüsünü alıp sınıf grubuna değil, "güvendiğin sadece tek bir arkadaşına" şaka olsun diye gönderiyorsun.',
+        hint: '"Sadece tek bir güvendiğim kişiye attım" dediğinde o görselin kontrolü artık sende kalır mı?',
+        explanation: 'Tek bir kişiye bile özel mesajın ekran görüntüsünü atmak mahremiyet ihlalidir. O görsel bir saniye içinde başkalarına iletilebilir ve büyük bir güven kaybına ya da kavgaya yol açar.'
+      },
+      {
+        id: 14,
+        correctPhone: 'red',
+        platform: 'grup',
+        contextTitle: 'Yeni WhatsApp Grubu',
+        contextSub: '4 üye • "Gizli Planlar"',
+        difficulty: 'Zor',
+        topic: 'Dijital Dışlama',
+        incoming: [
+          { sender: 'Sen', color: '#4f46e5', text: 'Bu hafta sonu sinema planını burada konuşalım, Arda\'yı bu gruba eklemeyelim.', time: '16:22' }
+        ],
+        actionType: 'eylem',
+        action: 'Arda\'yla yüz yüze konuşmaya çekindiğin için kimseye hakaret etmeden gizli bir grup kurup onu planların dışında bırakıyorsun.',
+        hint: 'Küfür veya hakaret içermese bile birini kasıtlı olarak dışlamak için gizli grup kurmak ona nasıl hissettirir?',
+        explanation: 'Siber zorbalık sadece kötü söz söylemek değildir. Bir arkadaşını kasıtlı olarak gruplardan dışlamak (sosyal dışlama) çok kırıcı bir davranış biçimidir; sorunu konuşarak çözmek gerekir.'
+      },
+      {
+        id: 15,
+        correctPhone: 'red',
+        platform: 'oyun',
+        contextTitle: 'Yusuf (Çocukluk Arkadaşın)',
+        contextSub: 'Oyun Mesajı • 12:30',
+        difficulty: 'Zor',
+        topic: 'Şifre Güvenliği',
+        incoming: [
+          { sender: 'Yusuf', color: '#16a34a', text: 'Tatile gidiyormuşsun, istersen şifreni ver günlük giriş ödülün ve serin yanmasın!', time: '12:28' }
+        ],
+        actionType: 'mesaj',
+        action: 'Yusuf\'u ilkokuldan beri tanıdığın için güveniyor ve "Tamam kanka, sadece ödülü al çık" diyerek şifreni mesajla gönderiyorsun.',
+        hint: 'Şifreni verdiğin kişi iyi niyetli olsa bile ileride aranız bozulursa veya onun cihazına virüs girerse ne olur?',
+        explanation: 'Şifreler tıpkı diş fırçası gibidir; en yakın arkadaşınla bile paylaşılmaz! Arkadaşının cihazı çalınabilir, virüs bulaşabilir ya da bir gün tartıştığınızda hesabın riske girebilir.'
+      },
+      {
+        id: 16,
+        correctPhone: 'red',
+        platform: 'sosyal',
+        contextTitle: 'Hikaye Paylaşımı',
+        contextSub: 'Sosyal Medya • 16:05',
+        difficulty: 'Orta',
+        topic: 'Konum & Rutin',
+        incoming: [
+          { sender: 'Durum', color: '#f97316', text: 'Okuldan yeni döndün ve evde yalnızsın.', time: '16:05' }
+        ],
+        actionType: 'eylem',
+        action: 'Okul üniformanla evin kapısı önünde fotoğraf çekip "Ailem akşam 9\'a kadar düğünde, tek başımayım sıkıldım" yazarak takipçilerinle paylaşıyorsun.',
+        hint: 'Takipçi listende sadece tanıdıkların olduğunu düşünsen bile, bir ekran görüntüsü veya okul arması hangi bilgileri ele verir?',
+        explanation: 'Okul üniforması, kapı numarası/mahalle detayı ve "evde yalnızım" bilgisinin birleşmesi ciddi bir fiziksel güvenlik riskidir. Gerçek zamanlı konum ve evde yalnız olma bilgisi paylaşılmaz.'
+      },
+      {
+        id: 17,
+        correctPhone: 'red',
+        platform: 'sosyal',
+        contextTitle: 'Yeni Hesap Oluşturma',
+        contextSub: 'Kullanıcı Adı: @komik_onur_caps',
+        difficulty: 'Zor',
+        topic: 'Kimliğe Bürünme',
+        incoming: [
+          { sender: 'Arkadaşın', color: '#a855f7', text: 'Kanka Onur\'un okulda uyurken çektiğimiz fotosunu profil yapıp şakalı hesap açsak çok güleriz bence!', time: '20:30' }
+        ],
+        actionType: 'eylem',
+        action: 'Kötü niyetin olmadığını düşünerek sınıf arkadaşının adına eğlenceli caps hesabı açıp izni olmadan onun fotoğraflarını paylaşıyorsun.',
+        hint: 'Senin "sadece şaka ve eğlence" dediğin şey, fotoğrafı paylaşılan kişi için ne anlama geliyor?',
+        explanation: 'Birinin izni olmadan onun adına hesap açmak (kimliğe bürünme) ve komik de olsa fotoğraflarını yaymak hem ağır bir siber zorbalıktır hem de yasal olarak suçtur.'
+      },
+      {
+        id: 18,
+        correctPhone: 'red',
+        platform: 'grup',
+        contextTitle: 'Okul Topluluk Grubu',
+        contextSub: '82 üye • 21:40',
+        difficulty: 'Çok Zor',
+        topic: 'Misilleme / İfşa',
+        incoming: [
+          { sender: 'Durum', color: '#dc2626', text: 'Bir öğrenci arkandan asılsız bir dedikodu çıkardı. Sen haklısın ve çok kızgınsın.', time: '21:38' }
+        ],
+        actionType: 'eylem',
+        action: 'Kendini aklamak için onun sana daha önce gönderdiği özel itirafları ve mesaj ekran görüntülerini 82 kişilik gruba atıp "Bakın asıl o nasıl biri!" yazıyorsun.',
+        hint: 'İlk önce karşı taraf haksızlık yapmış olsa bile, özel mesajları kalabalık önünde ifşa etmek seni haklı çıkarır mı?',
+        explanation: 'Mağdur olsan bile misilleme yapıp başkasının özel mesajlarını yaymak seni de haksız konuma düşürür ve olayı büyütür. Bu durumda kanıtı topluluğa değil, güvendiğin bir yetişkine veya öğretmene göstermelisin.'
+      },
+      {
+        id: 19,
+        correctPhone: 'red',
+        platform: 'oyun',
+        contextTitle: 'Oyun Sunucusu Duyurusu',
+        contextSub: 'Bot Mesajı • "Resmi Etkinlik"',
+        difficulty: 'Çok Zor',
+        topic: 'Hesap Bağlama Tuzağı',
+        incoming: [
+          { sender: 'EtkinlikBotu', color: '#6366f1', text: '🎉 Şanslı 50 oyuncuya efsane kostüm! Kredi kartı veya şifre sormuyoruz, sadece "Oyun Hesabınla Giriş Yap" deyip onayla!', time: '18:14' }
+        ],
+        actionType: 'eylem',
+        action: 'Kredi kartı veya şifre istemediği için güvenli sanıyor, linke tıklayıp oyun hesabınla giriş onayı veriyorsun.',
+        hint: 'Bir site doğrudan kart numaranı istemese bile "Hesabınla giriş yap" butonuyla neye erişim kazanabilir?',
+        explanation: 'Sahte giriş (OAuth / sahte oturum) sayfaları kart numarası istemeden de hesabını, arkadaş listeni ve oyun içi eşyalarını ele geçirebilir. Bedava ödüller her zaman sadece oyunun kendi resmi ekranından alınır.'
+      },
+      {
+        id: 20,
+        correctPhone: 'red',
+        platform: 'dm',
+        contextTitle: 'Özel Mesaj • Deniz',
+        contextSub: 'Çevrimiçi • Görüldü (✓✓)',
+        difficulty: 'Orta',
+        topic: 'Dijital Sınırlar',
+        incoming: [
+          { sender: 'Deniz', color: '#0d9488', text: '[Mesajını 15 dakika önce gördü ama henüz cevap yazmadı]', time: '19:15' }
+        ],
+        actionType: 'mesaj',
+        action: 'Peş peşe "Çevrimiçisin neden yazmıyorsun?!", "???", "Bana mı küstün?" şeklinde 10 mesaj atıp üst üste 3 kez sesli arıyorsun.',
+        hint: 'İnsanların çevrimiçi görünürken başka bir işle uğraşma veya anında cevap vermeme hakkı var mıdır?',
+        explanation: 'Küfür ya da hakaret olmasa bile birini sürekli mesaj ve aramayla sıkıştırmak "dijital baskı"dır. Herkesin mesajlara uygun olduğu zaman cevap verme hakkına saygı duymak gerekir.'
+      },
+      {
+        id: 21,
+        correctPhone: 'red',
+        platform: 'grup',
+        contextTitle: '7. Sınıf Sohbet Grubu',
+        contextSub: '14 üye • Yeni Üye Eklendi',
+        difficulty: 'Zor',
+        topic: 'Tanımadık Kişiler',
+        incoming: [
+          { sender: 'Kaan', color: '#0284c7', text: 'Arkadaşlar bu benim kuzenimin arkadaşı, 19 yaşında ama çok kafa biri.', time: '17:50' },
+          { sender: 'Yeni Üye', color: '#475569', text: 'Selam gençler, bu cumartesi okul çıkışında kafede buluşalım mı?', time: '17:52' }
+        ],
+        actionType: 'mesaj',
+        action: 'Kaan\'ın tanıdığı olduğu için güveniyor ve "Olur, ben de gelirim, konumu atın" yazıyorsun.',
+        hint: '"Arkadaşımın arkadaşının arkadaşı" gerçekten senin güvendiğin ve tanıdığın biri midir?',
+        explanation: 'Tanımadığın bir yetişkinle, bir arkadaşın eklemiş olsa bile çevrimiçi olarak buluşma planı yapmak çok risklidir. İnternetteki "dolaylı tanıdıklık" güvenlik garantisi vermez; ailenden izinsiz buluşma kabul edilmez.'
+      },
+      {
+        id: 22,
+        correctPhone: 'red',
+        platform: 'sosyal',
+        contextTitle: 'Yorumlar • Mina\'nın Videosu',
+        contextSub: '124 izlenme • Herkese Açık',
+        difficulty: 'Çok Zor',
+        topic: 'Pasif-Agresif Zorbalık',
+        incoming: [
+          { sender: 'Mina', color: '#db2777', text: '[Mina heyecanla ilk kez kendi sesinden şarkı söyleyip video paylaşmış]', time: '19:40' }
+        ],
+        actionType: 'mesaj',
+        action: 'Hiç kötü kelime kullanmadan sadece "🤡😂😂😂" emojileri bırakıp altına "Bayağı özgüven varmış yalnız, helal" yazıyorsun.',
+        hint: 'Bir yorumun içinde küfür veya kötü kelime olmasa bile alaycı emojiler ve ima karşı tarafı incitir mi?',
+        explanation: 'Kelime anlamı olarak "helal" gibi olumlu görünse de alaycı emojiler ve imalı dil, pasif-agresif siber zorbalıktır. Birinin hevesini kırıp başkalarını da dalga geçmeye teşvik edebilir.'
+      },
+      {
+        id: 23,
+        correctPhone: 'red',
+        platform: 'oyun',
+        contextTitle: 'Özel Görüntülü Çağrı',
+        contextSub: '6 aydır oyun arkadaşısın',
+        difficulty: 'Zor',
+        topic: 'Duygusal Manipülasyon',
+        incoming: [
+          { sender: 'ShadowKid', color: '#7c3aed', text: '6 aydır her gün oynuyoruz. Kameranı açmazsan bana güvenmiyorsun demektir, seni takımdan çıkarırım!', time: '20:18' }
+        ],
+        actionType: 'eylem',
+        action: 'Kırılmasın ve seni oyundan atmasın diye rahatsız hissettiğin halde odanda kameranı açıyorsun.',
+        hint: 'Sana gerçekten değer veren bir arkadaş "Ya bunu yaparsın ya da arkadaşlığı bitiririm" diye baskı kurar mı?',
+        explanation: 'Sürekli aynı oyunda vakit geçirmek karşı tarafın güvenli olduğu anlamına gelmez. "Güvenmiyorsan takımdan atarım" cümlesi duygusal manipülasyondur. Rahatsız olduğunda hayır demek en doğal hakkındır.'
+      },
+      {
+        id: 24,
+        correctPhone: 'red',
+        platform: 'anket',
+        contextTitle: 'Sınıf Grubu Anketi',
+        contextSub: 'Anonim Oylama • 28 üye',
+        difficulty: 'Orta',
+        topic: 'Hedef Gösterme',
+        incoming: [
+          { sender: 'Durum', color: '#0891b2', text: 'Grupta sıkıldığını söyleyen birkaç kişi "Eğlenceli bir anket açalım!" yazdı.', time: '21:15' }
+        ],
+        actionType: 'eylem',
+        action: 'Kimsenin doğrudan adını yazmadığını savunarak "Sınıfta en çok kim boş konuşuyor?" başlıklı eğlence amaçlı bir anket başlatıyorsun.',
+        hint: 'Başlıkta isim yazmasa bile şıklar veya yorumlar kimi küçük düşürmek için kullanılacak?',
+        explanation: 'İnsanları oylamayla yarıştırmak veya "en kötü/en boş konuşan" gibi olumsuz etiketlere aday göstermek grup içinde büyük utanç ve dışlanma yaratır. Mizah, kimseyi kırmadığında güzeldir.'
+      }
+    ];
+
+    /* ============================================================
+       2. PLATFORM GÖRSEL TEMA HARİTASI
+       ============================================================ */
+    const PLATFORM_STYLES = {
+      grup:   { gradient: 'from-emerald-600 to-teal-600', icon: '👥' },
+      dm:     { gradient: 'from-violet-600 to-purple-600', icon: '💬' },
+      oyun:   { gradient: 'from-slate-700 to-indigo-800', icon: '🎮' },
+      sosyal: { gradient: 'from-pink-600 to-orange-500', icon: '📸' },
+      ses:    { gradient: 'from-amber-600 to-orange-600', icon: '🎙️' },
+      anket:  { gradient: 'from-cyan-600 to-blue-600', icon: '📊' }
+    };
+
+    /* ============================================================
+       3. SES EFEKTLERİ MOTORU (Tone.js + Güvenli Web Audio Yedeği)
+       ============================================================ */
+    class SoundEngine {
+      constructor() {
+        this.enabled = true;
+        this.ready = false;
+        this.audioCtx = null;
+      }
+
+      async unlock() {
+        if (this.ready) return;
+        try {
+          if (window.Tone && typeof Tone.start === 'function') {
+            await Tone.start();
+          }
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext && !this.audioCtx) {
+            this.audioCtx = new AudioContext();
+          }
+          if (this.audioCtx && this.audioCtx.state === 'suspended') {
+            await this.audioCtx.resume();
+          }
+          this.ready = true;
+        } catch (err) {
+          // Ses engellenirse sessizce devam et
+          this.ready = false;
+        }
+      }
+
+      // Basit Web Audio ton yardımcısı (Tone.js yüklenemezse bile çalışır)
+      playToneFallback(freqs, duration = 0.14, type = 'sine', gainVal = 0.12) {
+        if (!this.audioCtx) return;
+        const now = this.audioCtx.currentTime;
+        freqs.forEach((f, idx) => {
+          const osc = this.audioCtx.createOscillator();
+          const gain = this.audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(f, now + idx * 0.08);
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(gainVal, now + idx * 0.08 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + duration);
+          osc.connect(gain);
+          gain.connect(this.audioCtx.destination);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + duration + 0.02);
+        });
+      }
+
+      playCorrect() {
+        if (!this.enabled) return;
+        try {
+          if (window.Tone && Tone.context && Tone.context.state === 'running') {
+            const synth = new Tone.Synth({
+              oscillator: { type: 'triangle' },
+              envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.25 }
+            }).toDestination();
+            synth.volume.value = -8;
+            const now = Tone.now();
+            synth.triggerAttackRelease('C5', '16n', now);
+            synth.triggerAttackRelease('E5', '16n', now + 0.08);
+            synth.triggerAttackRelease('G5', '8n', now + 0.16);
+            setTimeout(() => synth.dispose(), 800);
+          } else {
+            this.playToneFallback([523.25, 659.25, 783.99], 0.18, 'triangle', 0.12);
+          }
+        } catch (err) {
+          this.playToneFallback([523.25, 659.25, 783.99], 0.18, 'triangle', 0.1);
+        }
+      }
+
+      playWrong() {
+        if (!this.enabled) return;
+        try {
+          if (window.Tone && Tone.context && Tone.context.state === 'running') {
+            const synth = new Tone.Synth({
+              oscillator: { type: 'sawtooth' },
+              envelope: { attack: 0.01, decay: 0.18, sustain: 0.05, release: 0.12 }
+            }).toDestination();
+            synth.volume.value = -14;
+            const now = Tone.now();
+            synth.triggerAttackRelease('G2', '16n', now);
+            synth.triggerAttackRelease('Eb2', '8n', now + 0.1);
+            setTimeout(() => synth.dispose(), 600);
+          } else {
+            this.playToneFallback([150, 115], 0.16, 'sawtooth', 0.09);
+          }
+        } catch (err) {
+          this.playToneFallback([150, 115], 0.16, 'sawtooth', 0.08);
+        }
+      }
+
+      playPickup() {
+        if (!this.enabled) return;
+        try {
+          this.playToneFallback([420], 0.05, 'sine', 0.04);
+        } catch (_) {}
+      }
+
+      playVictory() {
+        if (!this.enabled) return;
+        try {
+          if (window.Tone && Tone.context && Tone.context.state === 'running') {
+            const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+            synth.volume.value = -10;
+            const now = Tone.now();
+            synth.triggerAttackRelease(['C5', 'E5', 'G5'], '8n', now);
+            synth.triggerAttackRelease(['D5', 'F5', 'A5'], '8n', now + 0.18);
+            synth.triggerAttackRelease(['E5', 'G5', 'C6'], '2n', now + 0.36);
+            setTimeout(() => synth.dispose(), 1600);
+          } else {
+            this.playToneFallback([523.25, 659.25, 783.99, 1046.5], 0.25, 'triangle', 0.1);
+          }
+        } catch (_) {}
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    /* ============================================================
+       4. OYUN DURUMU VE DOM REFERANSLARI
+       ============================================================ */
+    const state = {
+      totalToPlay: 24,
+      deck: [],
+      currentIndex: 0,
+      score: 0,
+      streak: 0,
+      bestStreak: 0,
+      mistakesTotal: 0,
+      currentCardMistakes: 0,
+      results: [], // { scenario, mistakes, firstTry }
+      isLocked: false,
+      showingFeedback: false,
+      gameStarted: false
+    };
+
+    const el = {
+      startModal: document.getElementById('start-modal'),
+      helpModal: document.getElementById('help-modal'),
+      resultModal: document.getElementById('result-modal'),
+      btnStart: document.getElementById('btn-start'),
+      btnSound: document.getElementById('btn-sound'),
+      iconSoundOn: document.getElementById('icon-sound-on'),
+      iconSoundOff: document.getElementById('icon-sound-off'),
+      btnHelp: document.getElementById('btn-help'),
+      btnCloseHelp: document.getElementById('btn-close-help'),
+      btnCloseHelpBottom: document.getElementById('btn-close-help-bottom'),
+      btnNext: document.getElementById('btn-next'),
+      btnNextLabel: document.getElementById('btn-next-label'),
+      btnRestart: document.getElementById('btn-restart'),
+      btnRetryMissed: document.getElementById('btn-retry-missed'),
+
+      hudCurrent: document.getElementById('hud-current'),
+      hudCurrentMobile: document.getElementById('hud-current-mobile'),
+      hudProgressBar: document.getElementById('hud-progress-bar'),
+      hudProgressBarMobile: document.getElementById('hud-progress-bar-mobile'),
+      hudScore: document.getElementById('hud-score'),
+      hudStreak: document.getElementById('hud-streak'),
+      hudStreakBox: document.getElementById('hud-streak-box'),
+
+      phoneGreen: document.getElementById('phone-green'),
+      phoneRed: document.getElementById('phone-red'),
+      tickGreen: document.getElementById('tick-green'),
+      tickRed: document.getElementById('tick-red'),
+      wrongGreen: document.getElementById('wrong-green'),
+      wrongRed: document.getElementById('wrong-red'),
+
+      card: document.getElementById('chat-card'),
+      cardHeader: document.getElementById('card-header'),
+      cardAvatar: document.getElementById('card-avatar'),
+      cardContextTitle: document.getElementById('card-context-title'),
+      cardContextSub: document.getElementById('card-context-sub'),
+      cardDifficulty: document.getElementById('card-difficulty'),
+      cardTopic: document.getElementById('card-topic'),
+      cardIncoming: document.getElementById('card-incoming'),
+      cardActionIcon: document.getElementById('card-action-icon'),
+      cardActionText: document.getElementById('card-action-text'),
+
+      hintBanner: document.getElementById('hint-banner'),
+      hintText: document.getElementById('hint-text'),
+      feedbackCard: document.getElementById('feedback-card'),
+      feedbackIcon: document.getElementById('feedback-icon'),
+      feedbackTitle: document.getElementById('feedback-title'),
+      feedbackPoints: document.getElementById('feedback-points'),
+      feedbackExplanation: document.getElementById('feedback-explanation'),
+
+      resultBadgeIcon: document.getElementById('result-badge-icon'),
+      resultRank: document.getElementById('result-rank'),
+      resultSubtitle: document.getElementById('result-subtitle'),
+      resultScore: document.getElementById('result-score'),
+      resultFirstTry: document.getElementById('result-first-try'),
+      resultBestStreak: document.getElementById('result-best-streak'),
+      resultMistakes: document.getElementById('result-mistakes'),
+      resultReviewList: document.getElementById('result-review-list')
+    };
+
+    /* ============================================================
+       5. YARDIMCI FONKSİYONLAR
+       ============================================================ */
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // Konfeti parçacık patlaması (Doğru cevap & oyun sonu)
+    function spawnConfetti(originX, originY, count = 22) {
+      const colors = ['#10b981', '#34d399', '#6366f1', '#f59e0b', '#ec4899', '#38bdf8'];
+      for (let i = 0; i < count; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 75 + Math.random() * 140;
+        const tx = Math.cos(angle) * speed;
+        const ty = Math.sin(angle) * speed + 40;
+        const rot = (Math.random() - 0.5) * 540;
+        piece.style.left = `${originX}px`;
+        piece.style.top = `${originY}px`;
+        piece.style.backgroundColor = colors[i % colors.length];
+        piece.style.setProperty('--tx', `${tx}px`);
+        piece.style.setProperty('--ty', `${ty}px`);
+        piece.style.setProperty('--rot', `${rot}deg`);
+        piece.style.width = `${7 + Math.random() * 6}px`;
+        piece.style.height = `${7 + Math.random() * 6}px`;
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 950);
+      }
+    }
+
+    // Güvenli HTML kaçışı (her ihtimale karşı)
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* ============================================================
+       6. OYUN AKIŞI (BAŞLATMA, KART ÇİZME, PUANLAMA)
+       ============================================================ */
+    function buildBalancedDeck(count) {
+      const greens = shuffleArray(SCENARIOS.filter(s => s.correctPhone === 'green'));
+      const reds = shuffleArray(SCENARIOS.filter(s => s.correctPhone === 'red'));
+      if (count >= SCENARIOS.length) {
+        return shuffleArray([...greens, ...reds]);
+      }
+      const half = Math.floor(count / 2);
+      return shuffleArray([...greens.slice(0, half), ...reds.slice(0, count - half)]);
+    }
+
+    function startGame(customDeck = null) {
+      sound.unlock();
+      state.deck = customDeck ? shuffleArray(customDeck) : buildBalancedDeck(state.totalToPlay);
+      state.currentIndex = 0;
+      state.score = 0;
+      state.streak = 0;
+      state.bestStreak = 0;
+      state.mistakesTotal = 0;
+      state.results = [];
+      state.isLocked = false;
+      state.showingFeedback = false;
+      state.gameStarted = true;
+
+      el.startModal.classList.add('hidden');
+      el.resultModal.classList.add('hidden');
+      updateHUD();
+      renderCurrentCard();
+    }
+
+    function updateHUD() {
+      const total = state.deck.length || state.totalToPlay;
+      const shownIndex = Math.min(state.currentIndex + 1, total);
+      const progressPct = Math.round(((state.showingFeedback ? shownIndex : state.currentIndex) / total) * 100);
+
+      el.hudCurrent.textContent = `${shownIndex}/${total}`;
+      el.hudCurrentMobile.textContent = `${shownIndex}/${total}`;
+      el.hudProgressBar.style.width = `${Math.max(progressPct, 4)}%`;
+      el.hudProgressBarMobile.style.width = `${Math.max(progressPct, 4)}%`;
+      el.hudScore.textContent = state.score;
+      el.hudStreak.textContent = state.streak;
+
+      if (state.streak >= 3) {
+        el.hudStreakBox.classList.add('ring-2', 'ring-orange-400', 'scale-105');
+      } else {
+        el.hudStreakBox.classList.remove('ring-2', 'ring-orange-400', 'scale-105');
+      }
+    }
+
+    function resetPhoneOverlays() {
+      el.tickGreen.classList.remove('active');
+      el.tickRed.classList.remove('active');
+      el.wrongGreen.classList.remove('active');
+      el.wrongRed.classList.remove('active');
+      el.phoneGreen.classList.remove('is-shaking', 'drop-hover');
+      el.phoneRed.classList.remove('is-shaking', 'drop-hover');
+    }
+
+    function renderCurrentCard() {
+      const scenario = state.deck[state.currentIndex];
+      if (!scenario) {
+        showResults();
+        return;
+      }
+
+      state.currentCardMistakes = 0;
+      state.isLocked = false;
+      state.showingFeedback = false;
+      resetPhoneOverlays();
+
+      el.hintBanner.classList.add('hidden');
+      el.feedbackCard.classList.add('hidden');
+
+      const theme = PLATFORM_STYLES[scenario.platform] || PLATFORM_STYLES.dm;
+      el.cardHeader.className = `px-4 py-3 flex items-center justify-between text-white bg-gradient-to-r ${theme.gradient}`;
+      el.cardAvatar.textContent = theme.icon;
+      el.cardContextTitle.textContent = scenario.contextTitle;
+      el.cardContextSub.textContent = scenario.contextSub;
+      el.cardDifficulty.textContent = scenario.difficulty;
+      el.cardTopic.textContent = scenario.topic;
+
+      // Gelen sohbet balonlarını çiz
+      el.cardIncoming.innerHTML = scenario.incoming.map(msg => `
+        <div class="bubble-in bg-white border border-slate-200/80 px-3 py-2 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-0.5">
+            <span class="text-[11px] font-extrabold" style="color: ${escapeHTML(msg.color)}">
+              ${escapeHTML(msg.sender)}
+            </span>
+            <span class="text-[10px] font-medium text-slate-400">${escapeHTML(msg.time)}</span>
+          </div>
+          <p class="text-[12.5px] sm:text-[13.5px] text-slate-700 leading-snug">
+            ${escapeHTML(msg.text)}
+          </p>
+        </div>
+      `).join('');
+
+      el.cardActionIcon.textContent = scenario.actionType === 'mesaj' ? '💬' : '🎯';
+      el.cardActionText.textContent = scenario.action;
+
+      // Kartı görünür hale getir ve giriş animasyonunu oynat
+      el.card.classList.remove('absorb-out', 'snap-back', 'is-dragging', 'card-enter', 'hidden');
+      el.card.style.transform = '';
+      el.card.style.opacity = '1';
+      void el.card.offsetWidth; // Animasyonu sıfırdan tetikle
+      el.card.classList.add('card-enter');
+
+      updateHUD();
+    }
+
+    function evaluateDrop(chosenPhone) {
+      if (state.isLocked || state.showingFeedback || !state.gameStarted) return;
+      const scenario = state.deck[state.currentIndex];
+      if (!scenario) return;
+
+      const targetPhoneEl = chosenPhone === 'green' ? el.phoneGreen : el.phoneRed;
+      const tickEl = chosenPhone === 'green' ? el.tickGreen : el.tickRed;
+      const wrongEl = chosenPhone === 'green' ? el.wrongGreen : el.wrongRed;
+
+      el.phoneGreen.classList.remove('drop-hover');
+      el.phoneRed.classList.remove('drop-hover');
+
+      if (chosenPhone === scenario.correctPhone) {
+        // ========== DOĞRU CEVAP ==========
+        state.isLocked = true;
+        state.showingFeedback = true;
+        sound.playCorrect();
+
+        const isFirstTry = state.currentCardMistakes === 0;
+        let earnedPoints = isFirstTry ? 100 : 40;
+        let streakBonus = 0;
+
+        if (isFirstTry) {
+          state.streak += 1;
+          if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+          if (state.streak >= 3) {
+            streakBonus = Math.min(state.streak * 10, 50);
+            earnedPoints += streakBonus;
+          }
+        } else {
+          state.streak = 0;
+        }
+        state.score += earnedPoints;
+
+        state.results.push({
+          scenario,
+          mistakes: state.currentCardMistakes,
+          firstTry: isFirstTry
+        });
+
+        // Kartı hedef telefona doğru küçültüp içine çek
+        const cardRect = el.card.getBoundingClientRect();
+        const phoneRect = targetPhoneEl.getBoundingClientRect();
+        const dx = (phoneRect.left + phoneRect.width / 2) - (cardRect.left + cardRect.width / 2);
+        const dy = (phoneRect.top + phoneRect.height / 2) - (cardRect.top + cardRect.height / 2);
+
+        el.card.classList.remove('is-dragging', 'snap-back', 'card-enter');
+        el.card.classList.add('absorb-out');
+        el.card.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(0.22)`;
+
+        // Onay tiki (Tik ✓) göster & konfeti patlat
+        setTimeout(() => {
+          tickEl.classList.add('active');
+          spawnConfetti(phoneRect.left + phoneRect.width / 2, phoneRect.top + phoneRect.height / 2, 24);
+        }, 120);
+
+        // İpucunu gizle, eğitici açıklama kartını göster
+        el.hintBanner.classList.add('hidden');
+        el.feedbackTitle.textContent = chosenPhone === 'green'
+          ? 'Harika! Bu Doğru Bir Davranış'
+          : 'Süper Tespit! Bu Yanlış Bir Davranış';
+        el.feedbackTitle.className = 'font-display font-black text-sm sm:text-base text-emerald-800';
+        el.feedbackPoints.textContent = streakBonus > 0
+          ? `+${earnedPoints} puan (🔥 +${streakBonus} seri)`
+          : `+${earnedPoints} puan`;
+        el.feedbackExplanation.textContent = scenario.explanation;
+        el.btnNextLabel.textContent = (state.currentIndex + 1 >= state.deck.length)
+          ? 'Sonuçları Gör'
+          : 'Sonraki Senaryo';
+
+        setTimeout(() => {
+          el.card.classList.add('hidden');
+          el.feedbackCard.classList.remove('hidden');
+          updateHUD();
+        }, 280);
+
+      } else {
+        // ========== YANLIŞ CEVAP: TELEFON TİTRESİN, KART YERİNE DÖNSÜN ==========
+        state.isLocked = true;
+        state.currentCardMistakes += 1;
+        state.mistakesTotal += 1;
+        state.streak = 0;
+        sound.playWrong();
+
+        // Destekleyen telefonlarda hafif fiziksel titreşim
+        if (navigator.vibrate) {
+          try { navigator.vibrate([80, 40, 80]); } catch (_) {}
+        }
+
+        // Telefon titreme animasyonu
+        targetPhoneEl.classList.remove('is-shaking');
+        void targetPhoneEl.offsetWidth;
+        targetPhoneEl.classList.add('is-shaking');
+        wrongEl.classList.add('active');
+
+        // Kartı esnek biçimde başlangıç yerine geri döndür
+        el.card.classList.remove('is-dragging', 'card-enter');
+        el.card.classList.add('snap-back');
+        el.card.style.transform = 'translate3d(0, 0, 0) rotate(0deg) scale(1)';
+
+        // Soruyu ifşa etmeden düşündürücü ipucu çıkar
+        el.hintText.textContent = scenario.hint;
+        el.hintBanner.classList.remove('hidden');
+        updateHUD();
+
+        setTimeout(() => {
+          wrongEl.classList.remove('active');
+          targetPhoneEl.classList.remove('is-shaking');
+          state.isLocked = false;
+        }, 620);
+      }
+    }
+
+    function nextCard() {
+      if (!state.showingFeedback) return;
+      state.currentIndex += 1;
+      if (state.currentIndex >= state.deck.length) {
+        showResults();
+      } else {
+        renderCurrentCard();
+      }
+    }
+
+    /* ============================================================
+       7. SÜRÜKLE-BIRAK (UNIFIED POINTER EVENTS: FARE + DOKUNMATİK)
+       ============================================================ */
+    let dragging = false;
+    let pointerId = null;
+    let startX = 0;
+    let startY = 0;
+    let currentX = 0;
+    let currentY = 0;
+    let hoveredPhone = null;
+
+    function detectPhoneOverlap(cardRect) {
+      const cardCenterX = cardRect.left + cardRect.width / 2;
+      const cardCenterY = cardRect.top + cardRect.height / 2;
+      const pad = 28; // Akıllı tahta ve telefonda rahat bırakma payı
+
+      const gRect = el.phoneGreen.getBoundingClientRect();
+      const rRect = el.phoneRed.getBoundingClientRect();
+
+      const overGreen =
+        cardCenterX >= gRect.left - pad &&
+        cardCenterX <= gRect.right + pad &&
+        cardCenterY >= gRect.top - pad &&
+        cardCenterY <= gRect.bottom + pad;
+
+      const overRed =
+        cardCenterX >= rRect.left - pad &&
+        cardCenterX <= rRect.right + pad &&
+        cardCenterY >= rRect.top - pad &&
+        cardCenterY <= rRect.bottom + pad;
+
+      if (overGreen && overRed) {
+        // İkisinin ortasına yakınsa merkezi daha yakın olanı seç
+        const distG = Math.hypot(cardCenterX - (gRect.left + gRect.width / 2), cardCenterY - (gRect.top + gRect.height / 2));
+        const distR = Math.hypot(cardCenterX - (rRect.left + rRect.width / 2), cardCenterY - (rRect.top + rRect.height / 2));
+        return distG <= distR ? 'green' : 'red';
+      }
+      if (overGreen) return 'green';
+      if (overRed) return 'red';
+      return null;
+    }
+
+    el.card.addEventListener('pointerdown', (e) => {
+      if (state.isLocked || state.showingFeedback || !state.gameStarted) return;
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+
+      sound.unlock();
+      sound.playPickup();
+
+      dragging = true;
+      pointerId = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      currentX = 0;
+      currentY = 0;
+      hoveredPhone = null;
+
+      el.card.classList.remove('snap-back', 'card-enter');
+      el.card.classList.add('is-dragging');
+      try { el.card.setPointerCapture(pointerId); } catch (_) {}
+    });
+
+    el.card.addEventListener('pointermove', (e) => {
+      if (!dragging || e.pointerId !== pointerId) return;
+      currentX = e.clientX - startX;
+      currentY = e.clientY - startY;
+
+      // Sürükleme yönüne göre hafif gerçekçi eğim
+      const tilt = Math.max(-13, Math.min(13, currentX * 0.045));
+      el.card.style.transform = `translate3d(${currentX}px, ${currentY}px, 0) rotate(${tilt}deg) scale(1.03)`;
+
+      const cardRect = el.card.getBoundingClientRect();
+      hoveredPhone = detectPhoneOverlap(cardRect);
+
+      el.phoneGreen.classList.toggle('drop-hover', hoveredPhone === 'green');
+      el.phoneRed.classList.toggle('drop-hover', hoveredPhone === 'red');
+    });
+
+    function endDrag(e) {
+      if (!dragging || (e && e.pointerId !== pointerId)) return;
+      dragging = false;
+      try { el.card.releasePointerCapture(pointerId); } catch (_) {}
+      pointerId = null;
+
+      const cardRect = el.card.getBoundingClientRect();
+      const dropTarget = detectPhoneOverlap(cardRect);
+
+      if (dropTarget) {
+        evaluateDrop(dropTarget);
+      } else {
+        // Hiçbir telefonun üstüne bırakılmadıysa yumuşakça yerine dön
+        el.phoneGreen.classList.remove('drop-hover');
+        el.phoneRed.classList.remove('drop-hover');
+        el.card.classList.remove('is-dragging');
+        el.card.classList.add('snap-back');
+        el.card.style.transform = 'translate3d(0, 0, 0) rotate(0deg) scale(1)';
+      }
+      hoveredPhone = null;
+    }
+
+    el.card.addEventListener('pointerup', endDrag);
+    el.card.addEventListener('pointercancel', endDrag);
+
+    // Telefonlara doğrudan tıklama / dokunma erişilebilirlik desteği
+    el.phoneGreen.addEventListener('click', () => {
+      if (!state.gameStarted || state.isLocked || state.showingFeedback) return;
+      sound.unlock();
+      evaluateDrop('green');
+    });
+    el.phoneRed.addEventListener('click', () => {
+      if (!state.gameStarted || state.isLocked || state.showingFeedback) return;
+      sound.unlock();
+      evaluateDrop('red');
+    });
+
+    // Klavye kısayolları (← Yeşil, → Kırmızı, Enter/Boşluk Sonraki)
+    window.addEventListener('keydown', (e) => {
+      if (!el.helpModal.classList.contains('hidden')) {
+        if (e.key === 'Escape') el.helpModal.classList.add('hidden');
+        return;
+      }
+      if (!state.gameStarted || !el.resultModal.classList.contains('hidden')) return;
+
+      if (state.showingFeedback && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        nextCard();
+      } else if (!state.isLocked && !state.showingFeedback) {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          evaluateDrop('green');
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          evaluateDrop('red');
+        }
+      }
+    });
+
+    /* ============================================================
+       8. OYUN SONU ÖZETİ VE FİLTRELENEBİLİR DEĞERLENDİRME LİSTESİ
+       ============================================================ */
+    let currentFilter = 'all';
+
+    function showResults() {
+      sound.playVictory();
+      const total = state.deck.length;
+      const firstTryCount = state.results.filter(r => r.firstTry).length;
+      const ratio = total > 0 ? firstTryCount / total : 0;
+
+      let rank = 'Gelişen Dijital Kaşif';
+      let badge = '🔍';
+      let subtitle = 'Zor soruları inceleyerek bir sonraki turda çok daha iyi yapabilirsin!';
+
+      if (ratio >= 0.9) {
+        rank = 'Dijital Bilgelik Ustası';
+        badge = '🏆';
+        subtitle = 'Harika! En sinsi sohbet tuzaklarını bile tek seferde fark ettin.';
+      } else if (ratio >= 0.75) {
+        rank = 'Siber Dedektif';
+        badge = '🛡️';
+        subtitle = 'Çok başarılı! Dijital dünyadaki riskleri ve iyi davranışları iyi ayırt ediyorsun.';
+      } else if (ratio >= 0.55) {
+        rank = 'Bilinçli Mesajcı';
+        badge = '📱';
+        subtitle = 'İyi iş çıkardın! Zorlandığın örneklerin açıklamalarını gözden geçirmen harika olur.';
+      }
+
+      el.resultBadgeIcon.textContent = badge;
+      el.resultRank.textContent = rank;
+      el.resultSubtitle.textContent = subtitle;
+      el.resultScore.textContent = state.score;
+      el.resultFirstTry.textContent = `${firstTryCount}/${total}`;
+      el.resultBestStreak.textContent = state.bestStreak;
+      el.resultMistakes.textContent = state.mistakesTotal;
+
+      const missedCount = state.results.filter(r => !r.firstTry).length;
+      el.btnRetryMissed.classList.toggle('hidden', missedCount === 0);
+      el.btnRetryMissed.textContent = `Zorlandıklarımı Tekrarla (${missedCount})`;
+
+      currentFilter = 'all';
+      updateFilterButtons();
+      renderReviewList();
+
+      el.resultModal.classList.remove('hidden');
+      spawnConfetti(window.innerWidth * 0.3, window.innerHeight * 0.25, 24);
+      spawnConfetti(window.innerWidth * 0.7, window.innerHeight * 0.25, 24);
+    }
+
+    function updateFilterButtons() {
+      document.querySelectorAll('.filter-tab').forEach(btn => {
+        const active = btn.dataset.filter === currentFilter;
+        btn.className = active
+          ? 'filter-tab px-3 py-1.5 rounded-full text-xs font-bold bg-indigo-600 text-white whitespace-nowrap transition'
+          : 'filter-tab px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 whitespace-nowrap transition';
+      });
+    }
+
+    function renderReviewList() {
+      const items = state.results.filter(r => {
+        if (currentFilter === 'missed') return !r.firstTry;
+        if (currentFilter === 'green') return r.scenario.correctPhone === 'green';
+        if (currentFilter === 'red') return r.scenario.correctPhone === 'red';
+        return true;
+      });
+
+      if (items.length === 0) {
+        el.resultReviewList.innerHTML = `
+          <div class="text-center py-8 text-sm text-slate-400 font-medium">
+            Bu filtreye uygun kayıt bulunamadı. Harika gidiyorsun! 🎉
+          </div>
+        `;
+        return;
+      }
+
+      el.resultReviewList.innerHTML = items.map(({ scenario, firstTry, mistakes }) => {
+        const isGreen = scenario.correctPhone === 'green';
+        return `
+          <div class="rounded-2xl border ${isGreen ? 'border-emerald-200 bg-emerald-50/45' : 'border-red-200 bg-red-50/45'} p-3.5">
+            <div class="flex items-start justify-between gap-2 flex-wrap mb-1.5">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full text-white ${isGreen ? 'bg-emerald-600' : 'bg-red-500'}">
+                  ${isGreen ? '✓ Yeşil Telefon' : '⚠ Kırmızı Telefon'}
+                </span>
+                <span class="text-[11px] font-bold text-slate-600 bg-white border border-slate-200 px-2 py-0.5 rounded-full">
+                  ${escapeHTML(scenario.topic)}
+                </span>
+                <span class="text-[11px] font-medium text-slate-500">
+                  ${escapeHTML(scenario.contextTitle)}
+                </span>
+              </div>
+              <span class="text-[11px] font-extrabold ${firstTry ? 'text-emerald-700' : 'text-amber-700'}">
+                ${firstTry ? 'İlkinde Bildin ✓' : `${mistakes} Hata Sonrası`}
+              </span>
+            </div>
+            <p class="text-xs sm:text-[13px] font-bold text-slate-800 leading-snug">
+              ${escapeHTML(scenario.action)}
+            </p>
+            <p class="text-[11.5px] sm:text-xs text-slate-600 leading-relaxed mt-1.5 bg-white/80 border border-slate-200/70 rounded-xl px-3 py-2">
+              <strong>Neden?</strong> ${escapeHTML(scenario.explanation)}
+            </p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* ============================================================
+       9. BUTON ETKİLEŞİMLERİ VE OLAY DİNLEYİCİLERİ
+       ============================================================ */
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.totalToPlay = Number(btn.dataset.count) || 24;
+        document.querySelectorAll('.mode-btn').forEach(b => {
+          const active = b === btn;
+          b.className = active
+            ? 'mode-btn active-mode rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 px-3 py-2.5 font-display font-extrabold text-sm transition'
+            : 'mode-btn rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:border-slate-300 px-3 py-2.5 font-display font-extrabold text-sm transition';
+        });
+      });
+    });
+
+    el.btnStart.addEventListener('click', () => startGame());
+    el.btnNext.addEventListener('click', () => nextCard());
+    el.btnRestart.addEventListener('click', () => startGame());
+
+    el.btnRetryMissed.addEventListener('click', () => {
+      const missedScenarios = state.results.filter(r => !r.firstTry).map(r => r.scenario);
+      if (missedScenarios.length > 0) startGame(missedScenarios);
+    });
+
+    el.btnSound.addEventListener('click', () => {
+      sound.unlock();
+      sound.enabled = !sound.enabled;
+      el.iconSoundOn.classList.toggle('hidden', !sound.enabled);
+      el.iconSoundOff.classList.toggle('hidden', sound.enabled);
+    });
+
+    el.btnHelp.addEventListener('click', () => el.helpModal.classList.remove('hidden'));
+    el.btnCloseHelp.addEventListener('click', () => el.helpModal.classList.add('hidden'));
+    el.btnCloseHelpBottom.addEventListener('click', () => el.helpModal.classList.add('hidden'));
+
+    document.querySelectorAll('.filter-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentFilter = btn.dataset.filter;
+        updateFilterButtons();
+        renderReviewList();
+      });
+    });
+
+    // Pencere boyutu değiştiğinde kart konumunu temiz tut
+    window.addEventListener('resize', () => {
+      if (!dragging && !state.showingFeedback && el.card) {
+        el.card.style.transform = 'translate3d(0, 0, 0)';
+      }
+    });
+
+    // Sayfa yüklendiğinde ilk önizleme kartını hazırla
+    window.onload = function () {
+      state.deck = buildBalancedDeck(24);
+      updateHUD();
+      renderCurrentCard();
+      state.gameStarted = false; // Başlangıç ekranı kapanana kadar sürüklemeyi beklet
+    };
+  </script>
+</body>
+</html>
